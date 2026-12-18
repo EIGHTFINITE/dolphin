@@ -1,40 +1,66 @@
-set(SRCS	AudioCommon.cpp
-			DPL2Decoder.cpp
-			Mixer.cpp
-			WaveFile.cpp
-			NullSoundStream.cpp)
+add_library(audiocommon
+  AudioCommon.cpp
+  AudioCommon.h
+  CubebStream.h
+  Enums.h
+  Microphone.cpp
+  Microphone.h
+  Mixer.cpp
+  Mixer.h
+  SurroundDecoder.cpp
+  SurroundDecoder.h
+  NullSoundStream.cpp
+  NullSoundStream.h
+  WaveFile.cpp
+  WaveFile.h
+)
 
-set(LIBS "")
-
-if(OPENSLES_FOUND)
-	set(SRCS ${SRCS} OpenSLESStream.cpp)
-	set(LIBS ${LIBS} ${OPENSLES_LIBRARIES})
-endif(OPENSLES_FOUND)
-
-if(ALSA_FOUND)
-	set(SRCS ${SRCS} AlsaSoundStream.cpp)
-	set(LIBS ${LIBS} ${ALSA_LIBRARIES})
-endif(ALSA_FOUND)
-
-if(AO_FOUND)
-	set(SRCS ${SRCS} AOSoundStream.cpp)
-	set(LIBS ${LIBS} ${AO_LIBRARIES})
-endif(AO_FOUND)
-
-if(OPENAL_FOUND)
-	set(SRCS ${SRCS} OpenALStream.cpp aldlist.cpp)
-	set(LIBS ${LIBS} ${OPENAL_LIBRARY} SoundTouch )
-endif(OPENAL_FOUND)
-
-if(PULSEAUDIO_FOUND)
-	set(SRCS ${SRCS} PulseAudioStream.cpp)
-	set(LIBS ${LIBS} ${PULSEAUDIO_LIBRARIES})
-endif(PULSEAUDIO_FOUND)
-
-if(WIN32)
-	set(SRCS ${SRCS} XAudio2Stream.cpp)
-elseif(APPLE)
-	set(SRCS ${SRCS} CoreAudioSoundStream.cpp)
+if(ENABLE_CUBEB)
+  message(STATUS "Cubeb found, enabling Cubeb sound backend")
+  target_sources(audiocommon PRIVATE
+    CubebStream.cpp
+    CubebUtils.cpp
+    CubebUtils.h
+  )
+  target_link_libraries(audiocommon PRIVATE cubeb)
 endif()
 
-add_dolphin_library(audiocommon "${SRCS}" "${LIBS}")
+if(ANDROID)
+  find_package(OpenSLES)
+  if(OPENSLES_FOUND)
+    message(STATUS "OpenSLES found, enabling OpenSLES sound backend")
+    target_sources(audiocommon PRIVATE
+      OpenSLESStream.cpp
+      OpenSLESStream.h
+    )
+    target_link_libraries(audiocommon PRIVATE OpenSLES::OpenSLES)
+    target_compile_definitions(audiocommon PRIVATE HAVE_OPENSL_ES=1)
+  endif()
+endif()
+
+if(WIN32)
+  target_sources(audiocommon PRIVATE
+    # Dolphin loads openal32.dll at runtime
+    OpenALStream.cpp
+    OpenALStream.h
+
+    WASAPIStream.cpp
+    WASAPIStream.h
+  )
+endif()
+
+target_link_libraries(audiocommon
+PUBLIC
+  common
+
+PRIVATE
+  FreeSurround)
+
+if(ENABLE_CUBEB)
+  target_link_libraries(audiocommon PRIVATE cubeb::cubeb)
+endif()
+
+if(MSVC)
+  # Add precompiled header
+  target_link_libraries(audiocommon PRIVATE use_pch)
+endif()
