@@ -1,0 +1,34 @@
+set(SDL_SHARED OFF)
+set(SDL_STATIC ON)
+set(SDL_TEST_LIBRARY OFF)
+set(SDL_TESTS OFF)
+set(SDL_DISABLE_INSTALL ON)
+set(SDL_DISABLE_INSTALL_DOCS ON)
+set(SDL_INSTALL_TESTS OFF)
+set(SDL_UNIX_CONSOLE_BUILD ON)
+
+set(SDL_AUDIO OFF)
+set(SDL_VIDEO OFF)
+set(SDL_GPU OFF)
+set(SDL_RENDER OFF)
+set(SDL_CAMERA OFF)
+set(SDL_DIALOG OFF)
+set(SDL_TRAY OFF)
+
+if(CCACHE_BIN)
+  set(SDL_CCACHE ON)
+  set(CCACHE_BINARY ${CCACHE_BIN})
+endif()
+
+if(LibUSB_TYPE STREQUAL Bundled)
+  set(LibUSB_FOUND TRUE)
+  set(SDL_HIDAPI_LIBUSB_SHARED OFF)
+endif()
+
+dolphin_fetchcontent_declare(
+  SDL
+  GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+  GIT_TAG 4efb4a0d95e8187a77f2574d197e6843e483c5bf # 3.4.22
+  GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(SDL)

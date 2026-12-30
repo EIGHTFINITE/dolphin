@@ -1,47 +1,55 @@
 // Copyright 2011 Dolphin Emulator Project
-// Licensed under GPLv2+
-// Refer to the license.txt file included.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 #pragma once
 
 #include <atomic>
-#include <mutex>
+#include <stop_token>
 #include <thread>
 
-#include "Common/Flag.h"
+#include "Common/CommonTypes.h"
+#include "Core/DSP/DSPCore.h"
 #include "Core/DSPEmulator.h"
 
 class PointerWrap;
 
-class DSPLLE : public DSPEmulator
+namespace DSP::LLE
+{
+class DSPLLE final : public DSPEmulator
 {
 public:
-	DSPLLE();
+  DSPLLE();
+  ~DSPLLE() override;
 
-	bool Initialize(bool bWii, bool bDSPThread) override;
-	void Shutdown() override;
-	bool IsLLE() override { return true; }
+  bool Initialize(bool wii, bool dsp_thread) override;
+  void Shutdown() override;
+  bool IsLLE() const override { return true; }
+  void DoState(PointerWrap& p) override;
+  void WaitForIdle() override;
 
-	void DoState(PointerWrap &p) override;
-	void PauseAndLock(bool doLock, bool unpauseOnUnlock=true) override;
-
-	void DSP_WriteMailBoxHigh(bool _CPUMailbox, unsigned short) override;
-	void DSP_WriteMailBoxLow(bool _CPUMailbox, unsigned short) override;
-	unsigned short DSP_ReadMailBoxHigh(bool _CPUMailbox) override;
-	unsigned short DSP_ReadMailBoxLow(bool _CPUMailbox) override;
-	unsigned short DSP_ReadControlRegister() override;
-	unsigned short DSP_WriteControlRegister(unsigned short) override;
-	void DSP_Update(int cycles) override;
-	void DSP_StopSoundStream() override;
-	u32 DSP_UpdateRate() override;
+  void DSP_WriteMailBoxHigh(bool cpu_mailbox, u16 value) override;
+  void DSP_WriteMailBoxLow(bool cpu_mailbox, u16 value) override;
+  u16 DSP_ReadMailBoxHigh(bool cpu_mailbox) override;
+  u16 DSP_ReadMailBoxLow(bool cpu_mailbox) override;
+  u16 DSP_ReadControlRegister() override;
+  u16 DSP_WriteControlRegister(u16 value) override;
+  void DSP_Update(int cycles) override;
+  u32 DSP_UpdateRate() override;
 
 private:
-	static void DSPThread(DSPLLE* lpParameter);
+  void DSPThread(std::stop_token stoken);
+  bool IsDSPOnThread() const { return m_dsp_thread.joinable(); }
 
-	std::thread m_hDSPThread;
-	std::mutex m_csDSPThreadActive;
-	bool m_bWii;
-	bool m_bDSPThread;
-	Common::Flag m_bIsRunning;
-	std::atomic<u32> m_cycle_count;
+  // Waits until the thread has finished previously scheduled cycles.
+  void WaitForThread();
+  void WaitForThreadAndScheduleCycles(int cycles);
+
+  DSPCore m_dsp_core;
+
+  std::atomic<u32> m_cycle_count{};
+
+  bool m_request_disable_thread = false;
+
+  std::jthread m_dsp_thread;
 };
+}  // namespace DSP::LLE
